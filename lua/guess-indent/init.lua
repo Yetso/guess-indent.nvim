@@ -52,6 +52,29 @@ local function setup_autocommands()
   })
 end
 
+-- Return the editorconfig properties applied to the buffer (b:editorconfig).
+-- Nvim's editorconfig plugin also runs on BufRead, but after our autocommand
+-- when this plugin is set up before the runtime plugins are sourced: apply it
+-- first in that case, as it would only be applied after guessing otherwise.
+---@param bufnr integer
+---@return table?
+local function get_editorconfig(bufnr)
+  local editorconfig = vim.b[bufnr].editorconfig
+  if
+    editorconfig == nil
+    and vim.g.editorconfig ~= false
+    -- Only if the runtime plugin is enabled (its augroup was renamed in 0.11)
+    and (vim.fn.exists("#nvim.editorconfig#BufRead") == 1 or vim.fn.exists("#editorconfig#BufRead") == 1)
+  then
+    local ok, ec = pcall(require, "editorconfig")
+    if ok and type(ec) == "table" and type(ec.config) == "function" then
+      pcall(ec.config, bufnr)
+      editorconfig = vim.b[bufnr].editorconfig
+    end
+  end
+  return type(editorconfig) == "table" and editorconfig or nil
+end
+
 -- Return true if the string looks like an inline comment.
 -- SEE: https://en.wikipedia.org/wiki/Comparison_of_programming_languages_(syntax)#Inline_comments
 ---@param line string
@@ -380,7 +403,7 @@ function M.set_from_buffer(bufnr, context, silent)
     end
     -- editorconfig interoperability
     if not config.override_editorconfig then
-      local editorconfig = vim.b[bufnr].editorconfig
+      local editorconfig = get_editorconfig(bufnr)
       if editorconfig and (editorconfig.indent_style or editorconfig.indent_size or editorconfig.tab_width) then
         utils.v_print(1, "Excluded because of editorconfig settings.")
         return
