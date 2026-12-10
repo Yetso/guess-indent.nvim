@@ -64,6 +64,8 @@ require('guess-indent').setup {
   },
   on_tab_options = { -- A table of vim options when tabs are detected 
     ["expandtab"] = false,
+    ["shiftwidth"] = 0, -- Indent with one tab per level, whatever the 'tabstop'
+    ["softtabstop"] = 0,
   },
   on_space_options = { -- A table of vim options when spaces are detected 
     ["expandtab"] = true,

@@ -66,6 +66,9 @@ instead.
 `buftype_exclude`	Same as `filetype_exclude` but for 'buftype' instead.
 
 `on_tab_options`	A table of vim options when tabs are detected.
+			By default 'noexpandtab' is set and 'shiftwidth' and
+			'softtabstop' are set to 0, so that an indent level is
+			a single tab.
 
 `on_space_options`	A table of vim options when spaces are detected.
 			If the option value is `'detected'`, The value is set

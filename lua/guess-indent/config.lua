@@ -27,6 +27,9 @@ local default_config = {
   },
   on_tab_options = {
     ["expandtab"] = false,
+    -- Indent with a single tab, whatever 'tabstop' and the ftplugin's settings
+    ["shiftwidth"] = 0,
+    ["softtabstop"] = 0,
   },
   on_space_options = {
     ["expandtab"] = true,
