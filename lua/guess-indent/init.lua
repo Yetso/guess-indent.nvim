@@ -3,6 +3,10 @@ local config = require("guess-indent.config")
 
 local M = {}
 
+-- Buffer being read by the BufReadPost autocommand, see `get_editorconfig`
+---@type integer?
+local reading_buf = nil
+
 local function setup_commands()
   -- :GuessIndent supports several arguments that can all be provided
   -- Arguments:
@@ -33,7 +37,12 @@ local function setup_autocommands()
     group = augroup,
     desc = "Guesss indentation when loading a file",
     callback = function(args)
-      M.set_from_buffer(args.buf, true, true)
+      reading_buf = args.buf
+      local ok, err = pcall(M.set_from_buffer, args.buf, true, true)
+      reading_buf = nil
+      if not ok then
+        error(err, 0)
+      end
     end,
   })
   vim.api.nvim_create_autocmd("BufNewFile", {
@@ -60,16 +69,19 @@ end
 ---@return table?
 local function get_editorconfig(bufnr)
   local editorconfig = vim.b[bufnr].editorconfig
-  if
-    editorconfig == nil
-    and vim.g.editorconfig ~= false
+  -- Only while reading the buffer, as the runtime plugin applies it right after
+  if editorconfig == nil and reading_buf == bufnr and vim.g.editorconfig ~= false then
     -- Only if the runtime plugin is enabled (its augroup was renamed in 0.11)
-    and (vim.fn.exists("#nvim.editorconfig#BufRead") == 1 or vim.fn.exists("#editorconfig#BufRead") == 1)
-  then
+    local group = vim.fn.exists("#nvim.editorconfig#BufRead") == 1 and "nvim.editorconfig"
+      or vim.fn.exists("#editorconfig#BufRead") == 1 and "editorconfig"
+      or nil
     local ok, ec = pcall(require, "editorconfig")
-    if ok and type(ec) == "table" and type(ec.config) == "function" then
+    if group and ok and type(ec) == "table" and type(ec.config) == "function" then
       pcall(ec.config, bufnr)
       editorconfig = vim.b[bufnr].editorconfig
+      -- Some properties (e.g. trim_trailing_whitespace) add a BufWritePre autocommand:
+      -- remove them, the runtime plugin adds them again when it applies the editorconfig.
+      pcall(vim.api.nvim_clear_autocmds, { group = group, event = "BufWritePre", buffer = bufnr })
     end
   end
   return type(editorconfig) == "table" and editorconfig or nil
